@@ -324,5 +324,262 @@ def validate(config: str) -> None:
         sys.exit(1)
 
 
+# =============================================================================
+# Game Commands - Learning Mode
+# =============================================================================
+
+@main.group()
+def game() -> None:
+    """
+    Learning game with levels and challenges.
+
+    Progress through 7 levels to master GPU fleet monitoring.
+    See GAME.md for full documentation.
+
+    Commands:
+        status    - Show your current progress
+        challenge - Show current challenge details
+        verify    - Verify challenge completion
+        hint      - Get a hint for current challenge
+        reset     - Reset progress to beginning
+    """
+    pass
+
+
+@game.command()
+def status() -> None:
+    """Show your current game progress."""
+    from fleet_health_sim.game import load_progress, LEVELS, get_current_challenge
+
+    progress = load_progress()
+    challenge = get_current_challenge(progress)
+
+    # Header
+    click.echo()
+    click.echo("=" * 60)
+    click.echo("       FLEET HEALTH SIMULATOR - LEARNING GAME")
+    click.echo("=" * 60)
+    click.echo()
+
+    # Progress bar
+    pct = progress.get_progress_pct()
+    bar_width = 40
+    filled = int(bar_width * pct / 100)
+    bar = "█" * filled + "░" * (bar_width - filled)
+    click.echo(f"  Overall Progress: [{bar}] {pct:.0f}%")
+    click.echo()
+
+    # Level overview
+    click.echo("  LEVELS:")
+    for level in LEVELS:
+        completed, total = progress.get_level_progress(level.number)
+        if level.number < progress.current_level:
+            status = click.style("✓ COMPLETE", fg="green")
+        elif level.number == progress.current_level:
+            status = click.style(f"► IN PROGRESS ({completed}/{total})", fg="yellow")
+        else:
+            status = click.style("○ LOCKED", fg="bright_black")
+
+        click.echo(f"    {level.emoji} Level {level.number}: {level.name:15} {status}")
+
+    click.echo()
+
+    # Current challenge
+    if challenge:
+        click.echo(f"  CURRENT CHALLENGE: {challenge.id} - {challenge.name}")
+        click.echo(f"  {challenge.description}")
+    else:
+        click.echo(click.style("  🏆 CONGRATULATIONS! You've completed all levels!", fg="green"))
+
+    click.echo()
+
+    # Achievements
+    if progress.achievements:
+        click.echo(f"  ACHIEVEMENTS ({len(progress.achievements)}):")
+        for ach in progress.achievements[-5:]:  # Show last 5
+            click.echo(f"    🏆 {ach}")
+        if len(progress.achievements) > 5:
+            click.echo(f"    ... and {len(progress.achievements) - 5} more")
+    else:
+        click.echo("  ACHIEVEMENTS: None yet - complete challenges to earn them!")
+
+    click.echo()
+    click.echo("-" * 60)
+    click.echo("  Commands: game challenge | game verify | game hint")
+    click.echo("=" * 60)
+    click.echo()
+
+
+@game.command()
+def challenge() -> None:
+    """Show details of the current challenge."""
+    from fleet_health_sim.game import load_progress, get_current_challenge, get_level
+
+    progress = load_progress()
+    challenge = get_current_challenge(progress)
+    level = get_level(progress.current_level)
+
+    if not challenge or not level:
+        click.echo(click.style("🏆 You've completed all challenges!", fg="green"))
+        return
+
+    click.echo()
+    click.echo("=" * 60)
+    click.echo(f"  {level.emoji} LEVEL {level.number}: {level.name.upper()}")
+    click.echo("=" * 60)
+    click.echo()
+    click.echo(f"  Challenge {challenge.id}: {challenge.name}")
+    click.echo("-" * 60)
+    click.echo()
+    click.echo(click.style("  DESCRIPTION:", fg="cyan"))
+    click.echo(f"  {challenge.description}")
+    click.echo()
+    click.echo(click.style("  WHAT YOU'LL LEARN:", fg="cyan"))
+    click.echo(f"  {challenge.learning}")
+    click.echo()
+    click.echo(click.style("  TASK:", fg="cyan"))
+    for line in challenge.task.strip().split("\n"):
+        click.echo(f"  {line}")
+    click.echo()
+    click.echo("-" * 60)
+    click.echo("  When ready, run: python -m fleet_health_sim game verify")
+    click.echo("  Need help? Run: python -m fleet_health_sim game hint")
+    click.echo("=" * 60)
+    click.echo()
+
+
+@game.command()
+@click.option("--answer", "-a", type=str, help="Answer for quiz/manual verification")
+def verify(answer: Optional[str]) -> None:
+    """Verify completion of the current challenge."""
+    from fleet_health_sim.game import (
+        load_progress, save_progress, get_current_challenge,
+        verify_challenge, get_verification_prompt
+    )
+
+    progress = load_progress()
+    challenge = get_current_challenge(progress)
+
+    if not challenge:
+        click.echo(click.style("🏆 No more challenges! You've completed the game!", fg="green"))
+        return
+
+    click.echo()
+    click.echo(f"Verifying challenge {challenge.id}: {challenge.name}...")
+    click.echo()
+
+    # If no answer provided, show prompt
+    if answer is None and challenge.verify_type in ("quiz", "manual"):
+        prompt = get_verification_prompt(challenge)
+        click.echo(prompt)
+        answer = click.prompt("Your answer")
+
+    # Run verification
+    result = verify_challenge(challenge, answer)
+
+    if result.passed:
+        click.echo(click.style(str(result), fg="green"))
+
+        # Update progress
+        new_achievements = progress.complete_challenge(
+            progress.current_level,
+            progress.current_challenge
+        )
+
+        # Show achievements
+        for ach in new_achievements:
+            click.echo()
+            click.echo(click.style(f"  🏆 ACHIEVEMENT UNLOCKED: {ach}!", fg="yellow"))
+
+        save_progress(progress)
+
+        # Show next challenge
+        next_challenge = get_current_challenge(progress)
+        if next_challenge:
+            click.echo()
+            click.echo(f"Next up: {next_challenge.id} - {next_challenge.name}")
+            click.echo("Run 'game challenge' to see details.")
+        else:
+            click.echo()
+            click.echo(click.style("🏆 CONGRATULATIONS! You've completed all challenges!", fg="green"))
+            click.echo(click.style("   You are now a FLEET MASTER!", fg="yellow"))
+    else:
+        click.echo(click.style(str(result), fg="red"))
+        click.echo()
+        click.echo("Need help? Run: python -m fleet_health_sim game hint")
+
+    click.echo()
+
+
+@game.command()
+def hint() -> None:
+    """Get a hint for the current challenge."""
+    from fleet_health_sim.game import load_progress, save_progress, get_current_challenge
+
+    progress = load_progress()
+    challenge = get_current_challenge(progress)
+
+    if not challenge:
+        click.echo("No current challenge!")
+        return
+
+    progress.hints_used += 1
+    save_progress(progress)
+
+    click.echo()
+    click.echo(f"💡 HINT for {challenge.id} - {challenge.name}:")
+    click.echo("-" * 50)
+    click.echo(f"  {challenge.hint}")
+    click.echo("-" * 50)
+    click.echo(f"  (Hints used: {progress.hints_used})")
+    click.echo()
+
+
+@game.command()
+@click.confirmation_option(prompt="Are you sure you want to reset all progress?")
+def reset() -> None:
+    """Reset game progress to the beginning."""
+    from fleet_health_sim.game.progress import reset_progress
+
+    reset_progress()
+    click.echo()
+    click.echo(click.style("Progress reset!", fg="yellow"))
+    click.echo("Run 'game status' to see your fresh start.")
+    click.echo()
+
+
+@game.command()
+def leaderboard() -> None:
+    """Show local completion stats."""
+    from fleet_health_sim.game import load_progress
+    from datetime import datetime
+
+    progress = load_progress()
+
+    click.echo()
+    click.echo("=" * 50)
+    click.echo("           LOCAL LEADERBOARD")
+    click.echo("=" * 50)
+    click.echo()
+
+    # Calculate time
+    started = datetime.fromisoformat(progress.started_at.replace("Z", "+00:00"))
+    elapsed = datetime.now(started.tzinfo) - started
+
+    click.echo(f"  Started: {started.strftime('%Y-%m-%d %H:%M')}")
+    click.echo(f"  Elapsed: {elapsed.days}d {elapsed.seconds // 3600}h")
+    click.echo(f"  Challenges: {len(progress.completed_challenges)}/28")
+    click.echo(f"  Achievements: {len(progress.achievements)}")
+    click.echo(f"  Hints used: {progress.hints_used}")
+    click.echo()
+
+    # Score (just for fun)
+    score = (len(progress.completed_challenges) * 100) - (progress.hints_used * 10)
+    click.echo(f"  SCORE: {max(0, score)} points")
+    click.echo()
+    click.echo("=" * 50)
+    click.echo()
+
+
 if __name__ == "__main__":
     main()

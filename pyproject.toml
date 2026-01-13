@@ -1,0 +1,139 @@
+# =============================================================================
+# Fleet Health Simulator - Project Configuration
+# =============================================================================
+# This file defines the project metadata, dependencies, and tool configurations
+# for the fleet health monitoring simulator. We use modern Python packaging
+# standards (PEP 517/518/621) for reproducible builds.
+#
+# WHY pyproject.toml?
+# - Single source of truth for project metadata
+# - Standard way to configure multiple tools (ruff, mypy, pytest)
+# - Works with pip, uv, and other modern installers
+# =============================================================================
+
+[build-system]
+# Use setuptools as it's the most widely supported and doesn't require
+# additional dependencies for simple projects
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fleet-health-sim"
+version = "0.1.0"
+description = "A GPU fleet health monitoring simulator for learning and iteration"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+
+# Keep dependencies minimal and mainstream as per requirements
+# Each dependency is chosen for a specific reason:
+dependencies = [
+    # Pydantic: Schema validation with great error messages
+    # WHY: Type-safe config loading, telemetry validation, JSON serialization
+    "pydantic>=2.0",
+
+    # NumPy: Vectorized operations for efficient fleet simulation
+    # WHY: Simulate 50k GPUs without per-GPU threads (batched math)
+    "numpy>=1.24",
+
+    # PyYAML: Configuration file parsing
+    # WHY: Human-readable config format, widely understood
+    "pyyaml>=6.0",
+
+    # Click: CLI framework
+    # WHY: Clean CLI with help text, type conversion, error handling
+    "click>=8.0",
+]
+
+[project.optional-dependencies]
+# Development dependencies - only needed for contributing
+dev = [
+    "ruff>=0.1.0",      # Fast Python linter and formatter
+    "mypy>=1.5",        # Static type checker
+    "pytest>=7.0",      # Testing framework
+    "pytest-cov>=4.0",  # Coverage reporting
+]
+
+# Optional Kafka support - not required for local runs
+kafka = [
+    "confluent-kafka>=2.0",
+]
+
+[project.scripts]
+# This creates a `fleet-health-sim` command when installed
+fleet-health-sim = "fleet_health_sim.cli:main"
+
+# =============================================================================
+# Tool Configurations
+# =============================================================================
+# All tools configured here for single-file management
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+# WHY these settings?
+# - line-length 100: Balance readability with modern wide monitors
+# - target-version py311: Use Python 3.11 features
+# - src paths: Help ruff understand our package structure
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+# Enable recommended rules plus some extras for code quality
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # Pyflakes
+    "I",      # isort (import sorting)
+    "B",      # flake8-bugbear (common bugs)
+    "C4",     # flake8-comprehensions
+    "UP",     # pyupgrade (modern Python syntax)
+    "SIM",    # flake8-simplify
+]
+ignore = [
+    "E501",   # Line too long - handled by formatter
+]
+
+[tool.ruff.lint.isort]
+# Keep imports organized and predictable
+known-first-party = ["fleet_health_sim"]
+
+[tool.mypy]
+# WHY strict settings?
+# - Catch type errors early, especially important for simulation correctness
+# - Force explicit typing which serves as documentation
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_ignores = true
+# Allow untyped calls to numpy which has incomplete stubs
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+# NumPy type stubs are incomplete, ignore missing imports
+module = ["numpy.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+# WHY these settings?
+# - testpaths: Only look in tests/ directory
+# - addopts: Always show verbose output and coverage
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+# Markers for test categorization
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: marks tests as integration tests",
+]
+
+[tool.coverage.run]
+# Track coverage for our source code only
+source = ["src/fleet_health_sim"]
+branch = true
+
+[tool.coverage.report]
+# Fail if coverage drops below threshold
+fail_under = 70
+show_missing = true

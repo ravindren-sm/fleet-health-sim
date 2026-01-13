@@ -1,0 +1,211 @@
+# =============================================================================
+# Fleet Health Simulator - Configuration
+# =============================================================================
+# This configuration file controls all aspects of the simulation.
+# All values have sensible defaults for laptop-scale testing.
+#
+# To scale up:
+#   1. Increase fleet.total_gpus (up to 50,000)
+#   2. Decrease simulation.tick_interval_ms for faster telemetry
+#   3. Adjust output.rotate_size_mb based on available disk
+#
+# CLI overrides are supported:
+#   python -m fleet_health_sim run --config config.yaml --fleet-size 5000
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Fleet Configuration
+# -----------------------------------------------------------------------------
+# Defines the size and organizational structure of the simulated GPU fleet.
+# The hierarchy is: Fleet -> Racks -> Nodes -> GPUs
+fleet:
+  # Total number of GPUs to simulate
+  # SCALE NOTE: Start with 1000 for development, scale to 50000 for stress testing
+  total_gpus: 1000
+
+  # Number of racks in the data center
+  # GPUs are distributed evenly across racks
+  racks: 10
+
+  # Number of GPUs per compute node
+  # Typical server has 4-8 GPUs
+  gpus_per_node: 8
+
+  # GPU model being simulated (for logging/metadata)
+  # This doesn't affect simulation behavior, just labels
+  gpu_model: "NVIDIA A100"
+
+# -----------------------------------------------------------------------------
+# Simulation Parameters
+# -----------------------------------------------------------------------------
+# Controls the timing and randomness of the simulation.
+simulation:
+  # Time between telemetry ticks in milliseconds
+  # Lower = more data, higher CPU usage
+  # Real systems typically report every 1-10 seconds
+  tick_interval_ms: 1000
+
+  # Total number of ticks to simulate
+  # 0 = run indefinitely (Ctrl+C to stop)
+  # 100 ticks at 1000ms = 100 seconds of simulated time
+  ticks: 100
+
+  # Random seed for reproducibility
+  # Same seed = same sequence of events
+  # Change this to explore different scenarios
+  seed: 42
+
+  # Base temperature when GPU is idle (Celsius)
+  base_temperature_c: 35.0
+
+  # Maximum temperature before throttling kicks in
+  throttle_temperature_c: 83.0
+
+  # Whether to run in real-time or as fast as possible
+  # true: Sleep between ticks to match wall clock
+  # false: Generate as fast as possible (for batch processing)
+  realtime: true
+
+# -----------------------------------------------------------------------------
+# Latent Parameter Distributions
+# -----------------------------------------------------------------------------
+# These hidden parameters create diversity in GPU behavior.
+# Each GPU samples from these distributions at initialization.
+latent_params:
+  # Health score distribution (0 = failing, 1 = perfect)
+  # Most GPUs should be healthy, with a tail of degraded units
+  health_score:
+    distribution: "beta"
+    alpha: 8.0   # Shape parameter (higher = more healthy GPUs)
+    beta: 2.0    # Shape parameter (higher = more spread)
+
+  # Aging rate per tick (0 = doesn't age, 0.01 = fast aging)
+  # GPUs slowly degrade over time based on this rate
+  aging_rate:
+    distribution: "uniform"
+    min: 0.0
+    max: 0.0001
+
+  # Thermal resistance multiplier (< 1 = runs hot, > 1 = runs cool)
+  # Simulates manufacturing variance in thermal solutions
+  thermal_resistance:
+    distribution: "normal"
+    mean: 1.0
+    std: 0.1
+    min: 0.7   # Clamp to realistic range
+    max: 1.3
+
+  # Error susceptibility multiplier (< 1 = robust, > 1 = error-prone)
+  # Some GPUs are just more prone to errors
+  error_susceptibility:
+    distribution: "lognormal"
+    mean: 0.0   # Log-space mean
+    sigma: 0.3  # Log-space std (creates right-skewed distribution)
+
+# -----------------------------------------------------------------------------
+# Failure Injection (Placeholders)
+# -----------------------------------------------------------------------------
+# Toggle specific failure modes for testing.
+# These create additional failure events beyond natural degradation.
+failure_injection:
+  # Enable/disable all failure injection
+  enabled: false
+
+  # Sudden thermal spike (GPU temp jumps suddenly)
+  thermal_spike:
+    enabled: false
+    probability_per_tick: 0.0001  # 0.01% chance per GPU per tick
+
+  # Memory leak (gradual memory increase)
+  memory_leak:
+    enabled: false
+    probability_per_tick: 0.00001
+    leak_rate_gb_per_tick: 0.1
+
+  # Complete GPU failure (stops reporting)
+  hard_failure:
+    enabled: false
+    probability_per_tick: 0.000001
+
+  # Cascading failure (failures spread to nearby GPUs)
+  cascade:
+    enabled: false
+    spread_probability: 0.3  # Chance to affect neighbor
+
+# -----------------------------------------------------------------------------
+# Feature Engineering
+# -----------------------------------------------------------------------------
+# Configuration for the agent layer that computes rolling features.
+features:
+  # Enable/disable feature computation
+  # Disable for raw telemetry only (saves CPU)
+  enabled: true
+
+  # Exponential Moving Average parameters
+  ema:
+    # Alpha for 5-minute EMA (at 1 tick/sec)
+    # alpha = 2 / (span + 1), span = 300 for 5 min
+    alpha_5m: 0.0066
+
+  # Rolling window sizes (in ticks)
+  windows:
+    # Window for ECC error rate calculation
+    ecc_window: 3600  # 1 hour at 1 tick/sec
+
+    # Window for throttle duty cycle
+    throttle_window: 3600
+
+# -----------------------------------------------------------------------------
+# Output Configuration
+# -----------------------------------------------------------------------------
+# Where and how to write the generated telemetry.
+output:
+  # Sink type: "jsonl" (local files) or "kafka" (placeholder)
+  sink_type: "jsonl"
+
+  # JSONL sink configuration
+  jsonl:
+    # Base path for output files
+    # Files will be named: {path}.{timestamp}.jsonl
+    path: "./output/telemetry"
+
+    # Rotate files when they reach this size (MB)
+    # Smaller = more files, easier to process in parallel
+    rotate_size_mb: 100
+
+    # Rotate files after this duration (seconds, 0 = disabled)
+    rotate_interval_sec: 0
+
+    # Compress rotated files with gzip
+    compress: false
+
+  # Kafka sink configuration (placeholder - not implemented yet)
+  kafka:
+    bootstrap_servers: "localhost:9092"
+    topic: "gpu-telemetry"
+    compression: "snappy"
+    batch_size: 1000
+    linger_ms: 100
+
+# -----------------------------------------------------------------------------
+# Logging Configuration
+# -----------------------------------------------------------------------------
+# Controls what gets logged and how.
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: "INFO"
+
+  # Output format: "text" (human readable) or "json" (structured)
+  format: "text"
+
+  # Log to file in addition to console (null = console only)
+  file: null
+
+  # Sample rate for debug logging (0.0 - 1.0)
+  # In debug mode, only log this fraction of GPUs to avoid spam
+  # 0.01 = 1% of GPUs = ~1 GPU per rack at 1000 GPU scale
+  sample_rate: 0.01
+
+  # How often to log throughput stats (in ticks)
+  # 0 = disable throughput logging
+  throughput_interval: 10

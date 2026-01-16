@@ -1,0 +1,69 @@
+# SpeechCoach Configuration
+# Copy this to config.yaml and adjust as needed
+
+# Audio capture settings
+audio:
+  sample_rate: 16000          # Whisper's native sample rate (don't change)
+  buffer_seconds: 1.0         # Ring buffer duration
+  chunk_duration_ms: 100      # 100ms chunks for smooth capture
+  vad_threshold: 0.5          # Silero VAD confidence (0.0-1.0)
+  enable_loopback: true       # Capture system audio (requires VB-CABLE or Stereo Mix)
+
+# Whisper model configuration
+model:
+  model_name: "base.en"       # Options: tiny.en, base.en, small.en, medium.en, large-v3
+  device: "cuda"              # Options: cuda, cpu (cuda strongly recommended)
+  compute_type: "float16"     # Options: float16, int8, float32 (float16 for best speed/quality)
+  num_workers: 1              # Number of workers (1 for sequential audio)
+  download_root: "./models"   # Where to cache downloaded models
+  beam_size: 5                # Beam search size (5 is good balance)
+
+# LLM coaching settings
+coaching:
+  enabled: true                     # Enable/disable LLM coaching
+  model_name: "mixtral-8x7b-32768"  # Groq model to use
+  window_duration_seconds: 15       # Analyze speech every N seconds
+  min_utterances: 5                 # Minimum utterances before analysis
+  wpm_threshold: 180                # Warn if WPM exceeds this
+  filler_word_threshold: 10         # Warn if filler words exceed this % of total words
+
+# User interface settings
+ui:
+  window_width: 800              # Initial window width
+  window_height: 600             # Initial window height
+  max_transcript_utterances: 50  # Keep last N utterances in view
+  update_fps: 60                 # UI refresh rate
+  wpm_gauge_max: 250             # Maximum WPM to display on gauge
+  toast_duration_ms: 3000        # How long to show coaching notifications
+
+# Logging settings
+logging:
+  log_dir: "./logs"              # Directory for log files
+  transcript_log_enabled: true   # Save transcript to file
+  max_log_size_mb: 10            # Rotate logs at this size
+  backup_count: 5                # Keep N backup log files
+  log_level: "INFO"              # Options: DEBUG, INFO, WARNING, ERROR, CRITICAL
+
+# System settings
+system:
+  queue_max_size: 10                  # Audio queue size (backpressure threshold)
+  shutdown_timeout_seconds: 2.0       # Max time to wait for graceful shutdown
+  gpu_monitor_interval_seconds: 60    # Check GPU status every N seconds
+  vram_warning_threshold_pct: 90.0    # Warn if VRAM usage exceeds this %
+
+# Model Selection Guide:
+# =====================
+# tiny.en:   ~1GB VRAM, ~2x realtime on RTX 3060, lowest quality
+# base.en:   ~1.5GB VRAM, ~0.8x realtime on RTX 3060, good quality (RECOMMENDED)
+# small.en:  ~2GB VRAM, ~0.5x realtime on RTX 3060, better quality
+# medium.en: ~5GB VRAM, ~0.3x realtime on RTX 3060, high quality
+# large-v3:  ~10GB VRAM, ~0.15x realtime on RTX 3060, best quality (multilingual)
+#
+# For <100ms latency target, use base.en on RTX 3060 or better
+# If latency >100ms, try int8 quantization or switch to tiny.en
+
+# Compute Type Guide:
+# ==================
+# float16:  Best balance (2x faster than float32, minimal quality loss)
+# int8:     50% faster than float16, minor quality loss, good for slower GPUs
+# float32:  Highest quality, slowest, highest VRAM (not recommended for realtime)

@@ -1,0 +1,123 @@
+# SpeechCoach Requirements
+# Python 3.10+ required
+
+# Core Dependencies
+# ==================
+
+# Audio capture (Windows WASAPI support)
+soundcard==0.4.2
+
+# GPU-accelerated Whisper transcription
+faster-whisper==1.0.0
+
+# PyTorch with CUDA support (install separately based on CUDA version)
+# Visit: https://pytorch.org/get-started/locally/
+# Example for CUDA 11.8:
+# torch==2.1.0+cu118 --index-url https://download.pytorch.org/whl/cu118
+# Note: Uncomment and adjust based on your CUDA version
+# torch>=2.0.0
+
+# VAD (Voice Activity Detection)
+# Silero VAD is loaded via torch.hub, no explicit install needed
+# But we need torchaudio for audio processing
+torchaudio>=2.0.0
+
+# LLM API client
+groq==0.4.1
+
+# UI Framework
+PyQt6==6.6.0
+
+# Utilities
+# ==================
+
+# YAML configuration
+PyYAML>=6.0.1
+
+# GPU monitoring
+nvidia-ml-py3==7.352.0
+
+# Numerical operations
+numpy>=1.24.0,<2.0.0
+
+# Development Dependencies
+# ==================
+
+# Type checking
+mypy>=1.7.0
+types-PyYAML>=6.0.12
+
+# Linting and formatting
+ruff>=0.1.6
+black>=23.11.0
+
+# Testing
+pytest>=7.4.3
+pytest-cov>=4.1.0
+pytest-timeout>=2.2.0
+
+# Build and packaging
+pyinstaller>=6.2.0
+
+# Documentation
+# ==================
+
+# Markdown rendering (for docs)
+markdown>=3.5.1
+
+# Optional Dependencies
+# ==================
+
+# For advanced audio processing (optional)
+# librosa>=0.10.1
+# soundfile>=0.12.1
+
+# For alternative TTS/STT (optional)
+# openai-whisper>=20231117  # Original Whisper (slower, but more features)
+
+# Production Dependencies
+# ==================
+
+# Error tracking (optional, for production)
+# sentry-sdk>=1.38.0
+
+# Performance monitoring (optional)
+# py-spy>=0.3.14
+
+# Notes:
+# ======
+# 1. PyTorch CUDA version MUST match your NVIDIA driver
+#    Check with: nvidia-smi
+#    Then install appropriate torch version from pytorch.org
+#
+# 2. For CPU-only (not recommended):
+#    pip install torch torchvision torchaudio
+#
+# 3. For CUDA 11.8:
+#    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+#
+# 4. For CUDA 12.1:
+#    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+#
+# 5. Verify installation:
+#    python -c "import torch; print(torch.cuda.is_available())"
+#
+# Installation Instructions:
+# =========================
+#
+# 1. Create virtual environment:
+#    python -m venv .venv
+#    .venv\Scripts\activate  (Windows)
+#    source .venv/bin/activate  (Unix)
+#
+# 2. Install PyTorch with CUDA first:
+#    pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+#
+# 3. Install remaining requirements:
+#    pip install -r requirements.txt
+#
+# 4. Verify CUDA:
+#    python -c "import torch; print(f'CUDA: {torch.cuda.is_available()}')"
+#
+# 5. Download Whisper model (first run):
+#    python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cuda')"

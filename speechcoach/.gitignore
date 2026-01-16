@@ -1,0 +1,94 @@
+# SpeechCoach .gitignore
+
+# Secrets and API keys
+config/secrets.yaml
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+logs/
+*.log
+
+# Models cache
+models/
+*.pt
+*.pth
+*.onnx
+
+# Test artifacts
+test_clips/
+*.wav
+*.mp3
+*.flac
+
+# Output
+output/
+recordings/
+transcripts/
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# MyPy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Ruff
+.ruff_cache/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Session data
+sessions/
+*.db
+*.sqlite
